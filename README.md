@@ -46,6 +46,7 @@ The workspace is split so the core engine can be reused directly by other fronte
 PortEye/
 ├── porteye-core/   # Reusable Rust library (sync API + optional `async` feature)
 ├── porteye-gui/    # Tauri v2 + Vanilla HTML/CSS/JS desktop app (zero npm build step)
+├── porteye-cli/    # Terminal client (Coming soon)
 └── assets/         # README media
 ```
 
@@ -91,7 +92,7 @@ cargo build --release -p porteye-gui
 
 - [x] `porteye-core` library (`Native`, `WinAPI`, `WinAPI + ETW`, kill tree, watch)
 - [x] Windows 11 Fluent desktop GUI (`porteye-gui`)
-- [ ] `porteye-cli` terminal client powered by `porteye-core`
+- [ ] `porteye-cli` — terminal client powered by `porteye-core` *(Coming soon)*
 
 ## License
 
