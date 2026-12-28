@@ -1,0 +1,17 @@
+# Rust build output
+/target/
+**/*.rs.bk
+
+# Local release packaging folder (upload contents to GitHub Releases, not git)
+/github/
+
+# Tauri auto-generated schema files
+/porteye-gui/gen/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.vscode/
+.idea/
