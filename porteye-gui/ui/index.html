@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PortEye</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Custom Win11 Photos-style Title Bar -->
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="titlebar-left" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region>
+          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5.5" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.4"/>
+            <ellipse cx="12" cy="12" rx="6.5" ry="4" stroke="var(--accent)" stroke-width="1.6"/>
+            <circle cx="12" cy="12" r="2.2" fill="var(--accent)"/>
+          </svg>
+          <span class="brand-name">PortEye</span>
+        </div>
+
+        <div class="titlebar-divider"></div>
+
+        <button id="btn-refresh-mode" class="tb-pill" title="Toggle Auto / Manual refresh">
+          <span id="refresh-dot" class="status-dot live"></span>
+          <span id="refresh-mode-label">Auto 1s</span>
+        </button>
+
+        <button id="btn-refresh-now" class="tb-icon-btn" title="Refresh Now (F5)">
+          <svg id="refresh-icon" viewBox="0 0 16 16" fill="none">
+            <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.65M13.5 2.5v2.75h-2.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="titlebar-center" data-tauri-drag-region>
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 16 16" fill="none">
+            <circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          <input id="search-input" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="search_placeholder" placeholder="Search port, PID, process, path, or tag..." />
+          <button id="btn-search-clear" class="search-clear hidden" aria-label="Clear">&times;</button>
+          <kbd class="kbd-hint">Ctrl+F</kbd>
+        </div>
+      </div>
+
+      <div class="titlebar-right">
+        <button id="btn-backend-badge" class="tb-pill subtle" title="Open Engine Settings">
+          <span id="backend-badge-label">WinAPI</span>
+        </button>
+
+        <div class="caption-controls">
+          <button id="win-min" class="caption-btn" aria-label="Minimize">
+            <svg viewBox="0 0 12 12"><path d="M2 6h8" stroke="currentColor" stroke-width="1.1"/></svg>
+          </button>
+          <button id="win-max" class="caption-btn" aria-label="Maximize">
+            <svg viewBox="0 0 12 12"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+          </button>
+          <button id="win-close" class="caption-btn close" aria-label="Close">
+            <svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Argus-style Top Navigation & View Toolbar -->
+    <nav class="nav-bar">
+      <div class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-tab="listening">
+          <span data-i18n="tab_listening">Listening</span>
+          <span id="badge-listening" class="tab-count">0</span>
+        </button>
+        <button class="nav-tab" data-tab="time_wait">
+          <span data-i18n="tab_time_wait">TIME_WAIT</span>
+          <span id="badge-timewait" class="tab-count">0</span>
+        </button>
+        <button class="nav-tab" data-tab="all">
+          <span data-i18n="tab_all">All Connections</span>
+          <span id="badge-all" class="tab-count">0</span>
+        </button>
+        <button class="nav-tab" data-tab="watch">
+          <span data-i18n="tab_watch">Watch</span>
+          <span id="badge-watch" class="tab-count">0</span>
+        </button>
+        <button class="nav-tab" data-tab="settings">
+          <span data-i18n="tab_settings">Settings</span>
+        </button>
+      </div>
+
+      <div id="ports-toolbar-controls" class="view-controls">
+        <div class="segmented" role="group">
+          <button class="seg-btn active" data-proto="all" data-i18n="proto_all">All</button>
+          <button class="seg-btn" data-proto="TCP">TCP</button>
+          <button class="seg-btn" data-proto="UDP">UDP</button>
+        </div>
+
+        <button id="btn-group-toggle" class="icon-toggle" title="Group by Process">
+          <svg viewBox="0 0 16 16" fill="none">
+            <path d="M2.5 3.5h11M2.5 7.5h7M2.5 11.5h11M11.5 6.5l2 1.5-2 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span data-i18n="group_by_process">Group</span>
+        </button>
+
+        <button id="btn-inspector-toggle" class="icon-toggle active" title="Toggle Inspector Panel">
+          <svg viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.3"/>
+            <path d="M10 2.5v11" stroke="currentColor" stroke-width="1.3"/>
+          </svg>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Warning banner (e.g., ETW fallback notice) -->
+    <div id="global-banner" class="banner hidden">
+      <span id="global-banner-text"></span>
+      <button id="btn-banner-admin" class="btn-small accent hidden" data-i18n="restart_as_admin">Restart as Admin</button>
+      <button id="btn-banner-close" class="banner-close">&times;</button>
+    </div>
+
+    <!-- Main View: Ports (Listening / TIME_WAIT / All) -->
+    <main id="view-ports" class="main-content">
+      <!-- Argus-style Metric Cards Strip -->
+      <section class="metrics-strip">
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-dot cyan"></span>
+            <span class="metric-title" data-i18n="card_listening">Listening Ports</span>
+            <span id="metric-listening-sub" class="metric-meta">0 TCP · 0 UDP</span>
+          </div>
+          <div class="metric-body">
+            <div id="metric-listening-val" class="metric-value">0</div>
+            <svg id="spark-listening" class="sparkline" viewBox="0 0 120 32" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-dot blue"></span>
+            <span class="metric-title" data-i18n="card_established">Established</span>
+            <span id="metric-total-sub" class="metric-meta">0 total</span>
+          </div>
+          <div class="metric-body">
+            <div id="metric-established-val" class="metric-value">0</div>
+            <svg id="spark-established" class="sparkline" viewBox="0 0 120 32" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-dot amber"></span>
+            <span class="metric-title" data-i18n="card_timewait">TIME_WAIT / Conflicts</span>
+            <span id="metric-conflicts-sub" class="metric-meta">0 conflicts</span>
+          </div>
+          <div class="metric-body">
+            <div id="metric-timewait-val" class="metric-value">0</div>
+            <svg id="spark-timewait" class="sparkline" viewBox="0 0 120 32" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-dot green"></span>
+            <span class="metric-title" data-i18n="card_special">Docker / WSL / HTTP.sys</span>
+            <span id="metric-httpsys-sub" class="metric-meta">0 HTTP.sys</span>
+          </div>
+          <div class="metric-body">
+            <div id="metric-special-val" class="metric-value">0</div>
+            <svg id="spark-special" class="sparkline" viewBox="0 0 120 32" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- Workspace Split: Table + Right Inspector -->
+      <section class="workspace-split">
+        <div class="table-panel">
+          <div class="table-scroll">
+            <table class="port-table">
+              <thead>
+                <tr>
+                  <th class="sortable col-port" data-sort="port"><span data-i18n="col_port">Port</span></th>
+                  <th class="sortable col-proto" data-sort="protocol"><span data-i18n="col_proto">Proto</span></th>
+                  <th class="sortable col-addr" data-sort="local_addr"><span data-i18n="col_address">Address</span></th>
+                  <th class="sortable col-proc" data-sort="process_name"><span data-i18n="col_process">Process</span></th>
+                  <th class="sortable col-pid" data-sort="pid"><span data-i18n="col_pid">PID</span></th>
+                  <th class="sortable col-state" data-sort="state"><span data-i18n="col_state">State</span></th>
+                  <th class="col-context"><span data-i18n="col_context">Project / Command</span></th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody id="ports-tbody"></tbody>
+            </table>
+            <div id="empty-state" class="empty-state hidden">
+              <div class="empty-title" data-i18n="empty_ports_title">No matching ports found</div>
+              <div class="empty-sub" data-i18n="empty_ports_sub">Try clearing the search query or switching tabs.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Right Inspector Panel (Argus-style) -->
+        <aside id="inspector-panel" class="inspector-panel">
+          <div id="inspector-empty" class="inspector-empty">
+            <div class="inspector-hero">
+              <svg viewBox="0 0 24 24" fill="none" class="hero-icon">
+                <ellipse cx="12" cy="12" rx="8" ry="5" stroke="var(--accent)" stroke-width="1.5"/>
+                <circle cx="12" cy="12" r="2.5" fill="var(--accent)"/>
+              </svg>
+              <h3 data-i18n="inspector_empty_title">Process Inspector</h3>
+              <p data-i18n="inspector_empty_sub">Select any port row to inspect working directory (CWD), full command line, child tree, and actions.</p>
+            </div>
+            <div class="tip-card">
+              <div class="tip-title" data-i18n="quick_shortcuts">Shortcuts</div>
+              <ul class="tip-list">
+                <li><kbd>Ctrl+F</kbd> <span data-i18n="tip_search">Focus search (type a port like 3000)</span></li>
+                <li><kbd>F5</kbd> <span data-i18n="tip_refresh">Instant scan</span></li>
+                <li><kbd>Esc</kbd> <span data-i18n="tip_clear">Clear selection / search</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <div id="inspector-content" class="inspector-content hidden">
+            <div class="inspector-head">
+              <div>
+                <div class="inspector-proc-title">
+                  <span id="insp-name" class="insp-name">-</span>
+                  <span id="insp-pid" class="insp-pid">PID 0</span>
+                </div>
+                <div id="insp-tags" class="tag-row"></div>
+              </div>
+              <button id="btn-insp-close" class="icon-btn-xs" title="Close selection">&times;</button>
+            </div>
+
+            <div id="insp-critical-alert" class="critical-callout hidden">
+              <strong data-i18n="critical_title">Critical System Process</strong>
+              <span data-i18n="critical_desc">Terminating this process may destabilize Windows or disconnect system services.</span>
+            </div>
+
+            <div class="insp-actions">
+              <button id="btn-insp-kill" class="btn danger" data-i18n="action_kill">Kill</button>
+              <button id="btn-insp-kill-tree" class="btn danger-soft" data-i18n="action_kill_tree">Kill Tree</button>
+              <button id="btn-insp-folder" class="btn" data-i18n="action_open_folder">Open Folder</button>
+              <button id="btn-insp-watch" class="btn" data-i18n="action_watch_port">Watch Port</button>
+            </div>
+
+            <div class="insp-stats">
+              <div class="mini-stat">
+                <span class="mini-label" data-i18n="insp_memory">Memory</span>
+                <span id="insp-mem" class="mini-val">-</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-label" data-i18n="insp_cpu">CPU</span>
+                <span id="insp-cpu" class="mini-val">-</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-label" data-i18n="insp_parent">Parent</span>
+                <span id="insp-parent" class="mini-val">-</span>
+              </div>
+            </div>
+
+            <div class="insp-section">
+              <div class="insp-label-row">
+                <span class="insp-label" data-i18n="insp_cwd">Working Directory (CWD)</span>
+                <button class="copy-btn" data-copy-target="insp-cwd" data-i18n="copy">Copy</button>
+              </div>
+              <div id="insp-cwd" class="code-box">-</div>
+            </div>
+
+            <div class="insp-section">
+              <div class="insp-label-row">
+                <span class="insp-label" data-i18n="insp_exe">Executable Path</span>
+                <button class="copy-btn" data-copy-target="insp-exe" data-i18n="copy">Copy</button>
+              </div>
+              <div id="insp-exe" class="code-box">-</div>
+            </div>
+
+            <div class="insp-section">
+              <div class="insp-label-row">
+                <span class="insp-label" data-i18n="insp_cmdline">Command Line</span>
+                <button class="copy-btn" data-copy-target="insp-cmdline" data-i18n="copy">Copy</button>
+              </div>
+              <div id="insp-cmdline" class="code-box wrap">-</div>
+            </div>
+
+            <div class="insp-section">
+              <div class="insp-label-row">
+                <span class="insp-label" data-i18n="insp_owned_ports">Ports Owned by Process</span>
+                <span id="insp-ports-count" class="count-pill">0</span>
+              </div>
+              <div id="insp-ports-list" class="port-chip-list"></div>
+            </div>
+
+            <div class="insp-section">
+              <div class="insp-label-row">
+                <span class="insp-label" data-i18n="insp_children">Child Processes</span>
+                <span id="insp-children-count" class="count-pill">0</span>
+              </div>
+              <div id="insp-children-list" class="children-list"></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <!-- View: Watch / Port Alarms -->
+    <main id="view-watch" class="main-content hidden">
+      <div class="page-grid">
+        <section class="fluent-card">
+          <h2 class="section-title" data-i18n="watch_add_title">Add Port Watch Rule</h2>
+          <p class="section-sub" data-i18n="watch_add_sub">Get notified instantly when a port becomes free or gets occupied.</p>
+
+          <form id="watch-form" class="watch-form">
+            <div class="form-field">
+              <label for="watch-port" data-i18n="col_port">Port</label>
+              <input id="watch-port" type="number" min="1" max="65535" placeholder="3000" required />
+            </div>
+            <div class="form-field">
+              <label for="watch-condition" data-i18n="watch_condition">Condition</label>
+              <select id="watch-condition">
+                <option value="when_freed" data-i18n="cond_when_freed">When Port Becomes Free</option>
+                <option value="when_occupied" data-i18n="cond_when_occupied">When Port Gets Occupied</option>
+                <option value="any_change" data-i18n="cond_any_change">Any Ownership Change</option>
+              </select>
+            </div>
+            <div class="form-field grow">
+              <label for="watch-label" data-i18n="watch_label">Label (optional)</label>
+              <input id="watch-label" type="text" placeholder="Vite dev server" />
+            </div>
+            <button type="submit" class="btn accent" data-i18n="watch_add_btn">Add Watch</button>
+          </form>
+
+          <div class="sub-header">
+            <h3 data-i18n="watch_active_rules">Active Rules</h3>
+          </div>
+          <div id="watch-rules-list" class="watch-list"></div>
+        </section>
+
+        <section class="fluent-card">
+          <div class="sub-header top">
+            <h2 class="section-title" data-i18n="watch_events_title">Event Log</h2>
+            <button id="btn-clear-events" class="btn-small" data-i18n="clear">Clear</button>
+          </div>
+          <div id="watch-events-list" class="events-list"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- View: Settings (Win11 Settings style) -->
+    <main id="view-settings" class="main-content hidden">
+      <div class="settings-container">
+        <h2 class="settings-page-title" data-i18n="tab_settings">Settings</h2>
+
+        <div class="settings-group">
+          <div class="settings-group-title" data-i18n="settings_engine">Scanning Engine</div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-name" data-i18n="setting_backend_title">Inspection Backend</div>
+              <div class="setting-desc" data-i18n="setting_backend_desc">Choose between cross-platform Native, direct Win32 iphlpapi, or real-time ETW kernel tracing (Admin).</div>
+            </div>
+            <select id="cfg-backend" class="fluent-select">
+              <option value="win_api" data-i18n="backend_winapi">Windows API (iphlpapi)</option>
+              <option value="win_api_etw" data-i18n="backend_winapi_etw">Windows API + ETW (Real-time, Admin)</option>
+              <option value="native" data-i18n="backend_native">Native (Cross-platform)</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-name" data-i18n="setting_refresh_mode_title">Refresh Mode</div>
+              <div class="setting-desc" data-i18n="setting_refresh_mode_desc">Auto refreshes periodically or on ETW events; Manual scans only when you click Refresh or press F5.</div>
+            </div>
+            <select id="cfg-refresh-mode" class="fluent-select">
+              <option value="auto" data-i18n="mode_auto">Automatic</option>
+              <option value="manual" data-i18n="mode_manual">Manual</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-name" data-i18n="setting_interval_title">Auto Refresh Interval</div>
+              <div class="setting-desc" data-i18n="setting_interval_desc">Polling interval used in Automatic mode.</div>
+            </div>
+            <select id="cfg-interval" class="fluent-select">
+              <option value="500">500 ms</option>
+              <option value="1000">1 s</option>
+              <option value="2000">2 s</option>
+              <option value="5000">5 s</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title" data-i18n="settings_appearance">Appearance & Language</div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-name" data-i18n="setting_theme_title">App Theme</div>
+              <div class="setting-desc" data-i18n="setting_theme_desc">Follows Windows 11 Dark/Light theme and system accent color automatically.</div>
+            </div>
+            <div class="setting-right-inline">
+              <span id="accent-swatch" class="accent-swatch" title="Windows System Accent"></span>
+              <select id="cfg-theme" class="fluent-select">
+                <option value="system" data-i18n="theme_system">System</option>
+                <option value="dark" data-i18n="theme_dark">Dark</option>
+                <option value="light" data-i18n="theme_light">Light</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-name" data-i18n="setting_lang_title">Language</div>
+              <div class="setting-desc" data-i18n="setting_lang_desc">Interface language (English, Türkçe, Русский).</div>
+            </div>
+            <select id="cfg-language" class="fluent-select">
+              <option value="en">English</option>
+              <option value="tr">Türkçe</option>
+              <option value="ru">Русский</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title" data-i18n="settings_behavior">System Tray & Alerts</div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-name" data-i18n="setting_tray_title">Minimize to System Tray on Close</div>
+              <div class="setting-desc" data-i18n="setting_tray_desc">Keep PortEye running in the system tray when clicking the window close button.</div>
+            </div>
+            <label class="fluent-switch">
+              <input id="cfg-tray" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-name" data-i18n="setting_notif_title">Windows Watch Notifications</div>
+              <div class="setting-desc" data-i18n="setting_notif_desc">Show native Windows Toast notifications when a watched port changes state.</div>
+            </div>
+            <label class="fluent-switch">
+              <input id="cfg-notif" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-group-title" data-i18n="settings_privileges">Privileges</div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-name" id="settings-priv-status">Standard User</div>
+              <div class="setting-desc" data-i18n="setting_priv_desc">Administrator rights unlock ETW kernel live tracing, protected process CWD/CommandLine, and killing elevated processes.</div>
+            </div>
+            <button id="btn-settings-admin" class="btn accent" data-i18n="restart_as_admin">Restart as Admin</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Argus-style Bottom Status Bar -->
+    <footer class="statusbar">
+      <div class="status-left">
+        <span class="status-item muted">v0.1.0</span>
+        <span class="status-sep">·</span>
+        <span id="status-counts" class="status-item">0 ports</span>
+        <span class="status-sep">·</span>
+        <span id="status-updated" class="status-item muted">--:--:--</span>
+      </div>
+      <div class="status-right">
+        <button id="status-refresh-btn" class="status-btn">
+          <span id="status-refresh-text">Auto · 1s</span>
+        </button>
+        <span class="status-sep">|</span>
+        <span id="status-backend-text" class="status-item">WinAPI</span>
+        <span class="status-sep">|</span>
+        <button id="status-priv-btn" class="status-btn priv">
+          <span id="status-priv-text">Standard</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Kill Confirmation Modal (shown on EVERY kill) -->
+  <div id="kill-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="kill-modal-title" data-i18n="kill_modal_title">Confirm Process Termination</h3>
+      </div>
+      <div class="modal-body">
+        <div id="kill-modal-critical" class="critical-callout hidden">
+          <strong data-i18n="critical_title">Critical System Process</strong>
+          <span data-i18n="critical_desc">Terminating this process may destabilize Windows or disconnect system services.</span>
+        </div>
+
+        <div class="kill-summary-box">
+          <div class="kill-row"><span class="k-label" data-i18n="col_process">Process</span><strong id="km-proc">-</strong></div>
+          <div class="kill-row"><span class="k-label" data-i18n="col_pid">PID</span><span id="km-pid" class="mono">-</span></div>
+          <div class="kill-row"><span class="k-label" data-i18n="col_port">Port</span><span id="km-ports" class="mono">-</span></div>
+        </div>
+
+        <div class="kill-mode-group">
+          <label class="radio-card">
+            <input type="radio" name="kill-mode" value="single" checked />
+            <div>
+              <div class="radio-title" data-i18n="kill_mode_single">Kill only this process</div>
+              <div class="radio-sub" data-i18n="kill_mode_single_desc">Terminates only the selected PID.</div>
+            </div>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="kill-mode" value="tree" />
+            <div>
+              <div class="radio-title" data-i18n="kill_mode_tree">Kill process tree</div>
+              <div class="radio-sub" data-i18n="kill_mode_tree_desc">Terminates this process and all child processes (recommended for npm/node/dev servers).</div>
+            </div>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="km-cancel" class="btn" data-i18n="cancel">Cancel</button>
+        <button id="km-confirm" class="btn danger" data-i18n="confirm_kill">Terminate Process</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

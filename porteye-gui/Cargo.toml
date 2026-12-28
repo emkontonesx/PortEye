@@ -1,0 +1,17 @@
+[package]
+name = "porteye-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Windows 11 Fluent GUI for PortEye powered by Tauri v2 and porteye-core."
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+porteye-core = { path = "../porteye-core" }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-notification = "2"
+window-vibrancy = "0.6"
